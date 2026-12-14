@@ -1,0 +1,42 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install squashfs-tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools
+
+      - name: Build aarch64 and x86_64 AppImages
+        run: |
+          ./build.sh --arch aarch64
+          ./build.sh --arch x86_64
+
+      - name: Smoke test
+        run: bash test/smoke.sh
+
+      - name: Upload to release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          gh release view "$tag" >/dev/null 2>&1 || \
+            gh release create "$tag" --title "$tag" --notes "Steam Library Mover $tag" --verify-tag
+          gh release upload "$tag" out/*.AppImage --clobber
+
+      - name: Keep artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppImages
+          path: out/*.AppImage

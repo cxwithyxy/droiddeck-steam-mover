@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Steam Library Mover
+Name[zh_CN]=Steam 库迁移
+Comment=Move a Steam game between libraries, prefix and manifest included
+Comment[zh_CN]=在 Steam 库之间迁移游戏（含 Proton 前缀与 appmanifest）
+Icon=droiddeck-steam-mover
+Exec=AppRun
+Terminal=false
+Categories=Utility;FileTools;
+Keywords=steam;library;move;migrate;proton;
+Keywords[zh_CN]=Steam;库;迁移;移动;Proton;
+X-DroidDeck-Requires=desktop

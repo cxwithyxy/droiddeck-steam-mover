@@ -1,0 +1,18 @@
+#!/bin/bash
+# AppRun — DroidDeck starts an imported AppImage through droiddeck-appimage-run, which exports
+# APPDIR and runs AppRun. Everything real lives in usr/share/dd-move.
+set -u
+
+APP_DIR="${APPDIR:-$(cd "$(dirname "$0")" && pwd)}"
+
+case "${1:-}" in
+    --cli)
+        shift
+        exec bash "$APP_DIR/usr/share/dd-move/dd-move.sh" "$@"
+        ;;
+    --version|-v)
+        exec bash "$APP_DIR/usr/share/dd-move/dd-move.sh" version
+        ;;
+esac
+
+exec bash "$APP_DIR/usr/share/dd-move/dd-move-ui.sh" "$@"

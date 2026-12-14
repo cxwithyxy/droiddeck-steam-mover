@@ -120,8 +120,12 @@ action_move() {
     src=$(pick_library "游戏现在在哪个库？") || return 0
     [ -n "$src" ] || return 0
 
-    local items=()
-    mapfile -t items < <("$TOOL" list --lib "$src" --kdialog)
+    local items=() id label
+    while IFS=$'\t' read -r id label; do
+        [ -n "$id" ] || continue
+        items+=("$id" "${label//\"/\'}" off)
+    done < <("$TOOL" list --lib "$src" --kdialog)
+
     if [ "${#items[@]}" -eq 0 ]; then
         D --sorry "这个库里没有游戏。"
         return 0

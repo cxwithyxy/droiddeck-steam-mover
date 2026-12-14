@@ -233,8 +233,9 @@ cmd_list() {
             [ "$(other_libs "$id" | wc -l)" -gt 1 ] && dup=1 || dup=0
 
             if [ "$kdlg" = 1 ]; then
-                local label="${name:-$id}  ·  ${dir}"
-                printf '%s "%s" off\n' "$id" "${label//\"/\'}"
+                # TSV on purpose: the caller builds kdialog's (tag, text, state) triples itself, so a
+                # game name with spaces or quotes cannot be split into the wrong argument.
+                printf '%s\t%s\n' "$id" "${name:-$id}  ·  ${dir}"
             elif [ "$tsv" = 1 ]; then
                 printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$name" "$dir" "${LIB_LABEL[$i]}" "$prefix" "$dup"
             else
@@ -342,10 +343,18 @@ cmd_move() {
     [ -d "$dst/steamapps" ] || die "destination has no steamapps: $dst"
     mkdir -p "$dst/steamapps/common" "$dst/steamapps/compatdata" || die "cannot write to $dst"
 
-    local rc=0
+    local rc=0 okn=0 badn=0
     for a in "${ids[@]}"; do
-        move_one "$a" "$dst" "$dry" "$del_src" || rc=1
+        if move_one "$a" "$dst" "$dry" "$del_src"; then
+            okn=$((okn + 1))
+        else
+            badn=$((badn + 1)); rc=1
+        fi
     done
+    if [ "$badn" -gt 0 ]; then
+        msg ""
+        msg "汇总：成功 $okn 个，失败 $badn 个。失败的没动过任何文件（或已自动回滚）。"
+    fi
     return $rc
 }
 
@@ -353,13 +362,13 @@ move_one() {
     local id="$1" dst="$2" dry="$3" del_src="$4"
     local src f name dir src_body dst_body src_pfx dst_pfx src_acf dst_acf need
 
-    src=$(app_lib "$id") || die "appid $id: no appmanifest in any library"
+    src=$(app_lib "$id") || { warn "appid $id: no appmanifest in any library"; return 1; }
     f="$src/steamapps/appmanifest_$id.acf"
     name=$(acf_get "$f" name)
     dir=$(acf_get "$f" installdir)
 
-    [ -n "$dir" ] || die "appid $id: acf has no installdir"
-    [ "$src" = "$dst" ] && die "appid $id is already in $dst"
+    if [ -z "$dir" ]; then warn "appid $id: acf has no installdir"; return 1; fi
+    if [ "$src" = "$dst" ]; then warn "appid $id is already in $dst"; return 1; fi
 
     src_body="$src/steamapps/common/$dir"
     dst_body="$dst/steamapps/common/$dir"
@@ -368,8 +377,8 @@ move_one() {
     src_acf="$f"
     dst_acf="$dst/steamapps/appmanifest_$id.acf"
 
-    [ -f "$dst_acf" ] && die "appid $id: destination already has $dst_acf"
-    [ -d "$src_body" ] || die "appid $id: install directory is missing: $src_body"
+    if [ -f "$dst_acf" ]; then warn "appid $id: destination already has $dst_acf"; return 1; fi
+    if [ ! -d "$src_body" ]; then warn "appid $id: install directory is missing: $src_body"; return 1; fi
 
     J_APPID="$id"; J_NAME="$name"; J_INSTALLDIR="$dir"
     J_SRC="$src"; J_DST="$dst"
@@ -393,10 +402,12 @@ move_one() {
     msg "   Proton 前缀 $([ "$J_PREFIX" = 1 ] && echo "有，$(human "$(dir_bytes "$src_pfx")")" || echo 无)"
 
     if [ "$avail" -gt 0 ] && [ "$need" -gt "$avail" ]; then
-        die "appid $id: not enough free space at destination"
+        warn "appid $id: not enough free space at destination"
+        return 1
     fi
     if [ -e "$dst_body" ]; then
-        die "appid $id: destination already has $dst_body"
+        warn "appid $id: destination already has $dst_body"
+        return 1
     fi
 
     if [ "$dry" = 1 ]; then

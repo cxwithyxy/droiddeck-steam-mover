@@ -22,8 +22,10 @@ jobs:
           ./build.sh --arch aarch64
           ./build.sh --arch x86_64
 
-      - name: Smoke test
-        run: bash test/smoke.sh
+      - name: Tests
+        run: |
+          bash test/smoke.sh
+          bash test/ui-smoke.sh
 
       - name: Upload to release
         if: startsWith(github.ref, 'refs/tags/')
